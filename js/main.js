@@ -47,7 +47,7 @@ const keys = {
 
 let turbo = false;
 let lights = false;
-let speed = 80;              // базовая скорость 0..100, по умолчанию 80
+let speed = 80;
 
 const keyMap = {
     'ArrowUp': 'forward',
@@ -91,7 +91,7 @@ async function sendCommand(forward, backward, left, right, speed, lights) {
 function toggleTurbo() {
     if (!connected) return;
     turbo = !turbo;
-    turboBtn.textContent = turbo ? "Турбо вкл" : "Турбо выкл";
+    turboBtn.textContent = turbo ? "Турбо Вкл" : "Турбо Выкл";
     turboBtn.classList.toggle("turbo-on", turbo);
     navigator.vibrate(vibration.turbo);
 }
@@ -99,7 +99,7 @@ function toggleTurbo() {
 function toggleLights() {
     if (!connected) return;
     lights = !lights;
-    lightsBtn.textContent = lights ? "Свет вкл" : "Свет выкл";
+    lightsBtn.textContent = lights ? "Свет Вкл" : "Свет Выкл";
     lightsBtn.classList.toggle("on", lights);
 }
 
@@ -108,7 +108,7 @@ function onSpeedChange() {
     speedValue.textContent = speed;
 }
 
-// инициализация отображения скорости при загрузке
+// начальное отображение скорости
 speedValue.textContent = speed;
 speedSlider.value = speed;
 
@@ -121,7 +121,6 @@ connectBtn.addEventListener("click", async () => {
                 batteryFill.style.background = batteryPct > 60 ? "#16a34a" : batteryPct > 25 ? "#ca8a04" : "#dc2626";
             });
 
-            // пауза после подключения
             await new Promise(resolve => setTimeout(resolve, 500));
 
             server = result.server;
@@ -142,7 +141,6 @@ connectBtn.addEventListener("click", async () => {
                 if (!ctrlChar || sending) return;
                 sending = true;
                 try {
-                    // турбо перебивает ползунок
                     const effectiveSpeed = turbo ? 100 : speed;
                     await sendCommand(
                         keys.forward, keys.backward, keys.left, keys.right,
