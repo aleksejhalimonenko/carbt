@@ -137,3 +137,67 @@ body {
     border-color: #eab308;
     box-shadow: 0 0 12px #eab30888;
 }
+
+
+#speedContainer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 260px;
+}
+
+#speedContainer.disabled {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+#speedContainer label {
+    font-size: 0.9rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    color: #ccc;
+}
+
+#speedValue {
+    color: #7c3aed;
+    font-weight: bold;
+}
+
+#speedSlider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    outline: none;
+    cursor: pointer;
+}
+
+#speedSlider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #7c3aed;
+    border: 2px solid #fff;
+    cursor: pointer;
+    box-shadow: 0 0 8px #7c3aed88;
+}
+
+#speedSlider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #7c3aed;
+    border: 2px solid #fff;
+    cursor: pointer;
+    box-shadow: 0 0 8px #7c3aed88;
+}
+
+#speedSlider:disabled {
+    cursor: not-allowed;
+}
