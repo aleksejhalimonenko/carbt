@@ -15,6 +15,7 @@ function setConnectedState(isConnected) {
     connectBtn.textContent = isConnected ? "Одключить" : "Подкл";
     controls.classList.toggle("disabled", !isConnected);
     turboBtn.classList.toggle("disabled", !isConnected);
+    lightsBtn.classList.toggle("disabled", !isConnected);   // свет
     batteryContainer.style.display = isConnected ? "flex" : "none";
 }
 
@@ -42,6 +43,7 @@ const keys = {
     right: false
 };
 let turbo = false;
+let lights = false;   // свет
 
 const keyMap = {
     'ArrowUp': 'forward',
@@ -76,8 +78,8 @@ document.querySelectorAll('#controls button').forEach(btn => {
     btn.addEventListener("mouseleave", () => { if (!keys[key]) return; releaseKey(key, btn); });
 });
 
-async function sendCommand(forward, backward, left, right, turbo) {
-    await ctrlChar.writeValue(fromHex(encryptHex(toHex(buildCommand(forward, backward, left, right, turbo)))));
+async function sendCommand(forward, backward, left, right, turbo, lights) {
+    await ctrlChar.writeValue(fromHex(encryptHex(toHex(buildCommand(forward, backward, left, right, turbo, lights)))));
 }
 
 function toggleTurbo() {
@@ -86,6 +88,13 @@ function toggleTurbo() {
     turboBtn.textContent = turbo ? "Турбо вкл" : "Турбо выкл";
     turboBtn.classList.toggle("turbo-on", turbo);
     navigator.vibrate(vibration.turbo);
+}
+
+function toggleLights() {
+    if (!connected) return;
+    lights = !lights;
+    lightsBtn.textContent = lights ? "Подсветка вкл" : "Подсветка выкл";
+    lightsBtn.classList.toggle("turbo-on", lights);   // подсветка кнопки (можно свой класс)
 }
 
 connectBtn.addEventListener("click", async () => {
@@ -116,7 +125,7 @@ connectBtn.addEventListener("click", async () => {
             setInterval(async () => {
                 if (!ctrlChar || sending) return;
                 sending = true;
-                await sendCommand(keys.forward, keys.backward, keys.left, keys.right, turbo);
+                await sendCommand(keys.forward, keys.backward, keys.left, keys.right, turbo, lights);
                 sending = false;
             }, 100);
         }
@@ -162,3 +171,4 @@ document.addEventListener('keyup', e => {
 });
 
 turboBtn.addEventListener("click", toggleTurbo);
+lightsBtn.addEventListener("click", toggleLights);
