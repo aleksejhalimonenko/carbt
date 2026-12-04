@@ -7,7 +7,7 @@ export function buildCommand(forward, backward, left, right, turbo, lights) {
     if(backward) cmd[5] = 1;        // backward
     if(left) cmd[6] = 1;            // left
     if(right) cmd[7] = 1;           // right
-    cmd[8] = lights ? 1 : 0;        // lights
+    cmd[8] = lights ? 0 : 1;        // lights
     if(turbo) cmd[9] = 0x64;        // turbo
     else cmd[9] = 0x50;
 
