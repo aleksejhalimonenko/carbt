@@ -4,6 +4,7 @@ import { toHex, fromHex, encryptHex } from './crypto.js';
 
 const connectBtn = document.getElementById("connect");
 const turboBtn = document.getElementById("turbo");
+const lightsBtn = document.getElementById("lights");   // ← новая строка
 const controls = document.getElementById("controls");
 const batteryContainer = document.getElementById("batteryContainer");
 const batteryDisplay = document.getElementById("batteryDisplay");
