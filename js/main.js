@@ -4,7 +4,10 @@ import { toHex, fromHex, encryptHex } from './crypto.js';
 
 const connectBtn = document.getElementById("connect");
 const turboBtn = document.getElementById("turbo");
-const lightsBtn = document.getElementById("lights");   // ← новая строка
+const lightsBtn = document.getElementById("lights");
+const speedContainer = document.getElementById("speedContainer");
+const speedSlider = document.getElementById("speedSlider");
+const speedValue = document.getElementById("speedValue");
 const controls = document.getElementById("controls");
 const batteryContainer = document.getElementById("batteryContainer");
 const batteryDisplay = document.getElementById("batteryDisplay");
@@ -12,10 +15,11 @@ const batteryFill = document.getElementById("batteryFill");
 
 function setConnectedState(isConnected) {
     connected = isConnected;
-    connectBtn.textContent = isConnected ? "Одключить" : "Подкл";
+    connectBtn.textContent = isConnected ? "Отключить" : "Подключение";
     controls.classList.toggle("disabled", !isConnected);
     turboBtn.classList.toggle("disabled", !isConnected);
-    lightsBtn.classList.toggle("disabled", !isConnected);   // свет
+    lightsBtn.classList.toggle("disabled", !isConnected);
+    speedContainer.classList.toggle("disabled", !isConnected);
     batteryContainer.style.display = isConnected ? "flex" : "none";
 }
 
@@ -26,14 +30,12 @@ const vibration = {
     connect:    [50, 30, 80],
     disconnect: 60,
 };
+
 let server;
 let service;
-
 let ctrlChar;
 let battChar;
-
 let sending = false;
-
 let connected = false;
 
 const keys = {
@@ -42,8 +44,10 @@ const keys = {
     left: false,
     right: false
 };
+
 let turbo = false;
-let lights = false;   // свет
+let lights = false;
+let speed = 80;              // базовая скорость 0..100, по умолчанию 80
 
 const keyMap = {
     'ArrowUp': 'forward',
@@ -78,8 +82,10 @@ document.querySelectorAll('#controls button').forEach(btn => {
     btn.addEventListener("mouseleave", () => { if (!keys[key]) return; releaseKey(key, btn); });
 });
 
-async function sendCommand(forward, backward, left, right, turbo, lights) {
-    await ctrlChar.writeValue(fromHex(encryptHex(toHex(buildCommand(forward, backward, left, right, turbo, lights)))));
+async function sendCommand(forward, backward, left, right, speed, lights) {
+    await ctrlChar.writeValue(
+        fromHex(encryptHex(toHex(buildCommand(forward, backward, left, right, speed, lights))))
+    );
 }
 
 function toggleTurbo() {
@@ -93,12 +99,21 @@ function toggleTurbo() {
 function toggleLights() {
     if (!connected) return;
     lights = !lights;
-    lightsBtn.textContent = lights ? "Подсветка вкл" : "Подсветка выкл";
-    lightsBtn.classList.toggle("on", lights);   // подсветка кнопки (можно свой класс)
+    lightsBtn.textContent = lights ? "Свет вкл" : "Свет выкл";
+    lightsBtn.classList.toggle("on", lights);
 }
 
+function onSpeedChange() {
+    speed = parseInt(speedSlider.value, 10);
+    speedValue.textContent = speed;
+}
+
+// инициализация отображения скорости при загрузке
+speedValue.textContent = speed;
+speedSlider.value = speed;
+
 connectBtn.addEventListener("click", async () => {
-    if(connected == false) {
+    if (connected == false) {
         try {
             const result = await connectQcar((batteryPct) => {
                 batteryDisplay.textContent = batteryPct + "%";
@@ -106,7 +121,7 @@ connectBtn.addEventListener("click", async () => {
                 batteryFill.style.background = batteryPct > 60 ? "#16a34a" : batteryPct > 25 ? "#ca8a04" : "#dc2626";
             });
 
-            // wait 500ms before starting to send
+            // пауза после подключения
             await new Promise(resolve => setTimeout(resolve, 500));
 
             server = result.server;
@@ -119,17 +134,28 @@ connectBtn.addEventListener("click", async () => {
                 server = null;
                 setConnectedState(false);
             });
+
             setConnectedState(true);
             navigator.vibrate(vibration.connect);
 
             setInterval(async () => {
                 if (!ctrlChar || sending) return;
                 sending = true;
-                await sendCommand(keys.forward, keys.backward, keys.left, keys.right, turbo, lights);
-                sending = false;
+                try {
+                    // турбо перебивает ползунок
+                    const effectiveSpeed = turbo ? 100 : speed;
+                    await sendCommand(
+                        keys.forward, keys.backward, keys.left, keys.right,
+                        effectiveSpeed, lights
+                    );
+                } catch (e) {
+                    console.error(e);
+                } finally {
+                    sending = false;
+                }
             }, 100);
         }
-        catch(e) {
+        catch (e) {
             setConnectedState(false);
             ctrlChar = null;
             server = null;
@@ -142,7 +168,7 @@ connectBtn.addEventListener("click", async () => {
             setConnectedState(false);
             navigator.vibrate(vibration.disconnect);
         }
-        catch(e) {
+        catch (e) {
             setConnectedState(true);
             console.error(e);
         }
@@ -150,25 +176,28 @@ connectBtn.addEventListener("click", async () => {
 });
 
 document.addEventListener('keydown', e => {
-    e.preventDefault();
     const key = keyMap[e.key];
-    if (!key) return;
-    const btn = document.querySelector(`[data-key="${key}"]`);
-    pressKey(key, btn);
+    if (!key && e.key.toUpperCase() !== 'T') return;
+    e.preventDefault();
+    if (key) {
+        const btn = document.querySelector(`[data-key="${key}"]`);
+        pressKey(key, btn);
+    }
 });
 
 document.addEventListener('keyup', e => {
-    e.preventDefault();
     const key = keyMap[e.key];
     if (!key) {
-        if(e.key.toUpperCase() == "T") {
+        if (e.key.toUpperCase() === 'T') {
             toggleTurbo();
         }
-        return
+        return;
     }
+    e.preventDefault();
     const btn = document.querySelector(`[data-key="${key}"]`);
     releaseKey(key, btn);
 });
 
 turboBtn.addEventListener("click", toggleTurbo);
 lightsBtn.addEventListener("click", toggleLights);
+speedSlider.addEventListener("input", onSpeedChange);
