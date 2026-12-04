@@ -94,7 +94,7 @@ function toggleLights() {
     if (!connected) return;
     lights = !lights;
     lightsBtn.textContent = lights ? "Подсветка вкл" : "Подсветка выкл";
-    lightsBtn.classList.toggle("turbo-on", lights);   // подсветка кнопки (можно свой класс)
+    lightsBtn.classList.toggle("on", lights);   // подсветка кнопки (можно свой класс)
 }
 
 connectBtn.addEventListener("click", async () => {
