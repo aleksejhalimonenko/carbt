@@ -31,6 +31,8 @@ body {
     cursor: pointer;
 }
 
+/* ---------- Управление (WASD-сетка) ---------- */
+
 #controls {
     display: grid;
     grid-template-areas:
@@ -61,18 +63,12 @@ body {
     border-color: #7c3aed;
 }
 
-#controls.disabled button,
-#turbo.disabled,
-#lights.disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-}
+/* ---------- Кнопки Turbo / Lights ---------- */
 
 #turbo,
 #lights {
     padding: 12px 40px;
     color: white;
-    border: none;
     border-radius: 8px;
     font-size: 1rem;
     font-weight: bold;
@@ -88,6 +84,28 @@ body {
     border-color: #dc2626;
     box-shadow: 0 0 12px #dc262688;
 }
+
+#lights.on {
+    background: #eab308;
+    border-color: #eab308;
+    box-shadow: 0 0 12px #eab30888;
+}
+
+/* ---------- Общее disabled-состояние ---------- */
+
+#controls.disabled button,
+#turbo.disabled,
+#lights.disabled,
+#speedContainer.disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+#speedContainer.disabled {
+    pointer-events: none;
+}
+
+/* ---------- Батарея ---------- */
 
 #batteryContainer {
     display: flex;
@@ -132,12 +150,7 @@ body {
     border-radius: 0 3px 3px 0;
 }
 
-#lights.on {
-    background: #eab308;          /* жёлтый */
-    border-color: #eab308;
-    box-shadow: 0 0 12px #eab30888;
-}
-
+/* ---------- Ползунок скорости ---------- */
 
 #speedContainer {
     display: flex;
@@ -145,11 +158,6 @@ body {
     align-items: center;
     gap: 8px;
     width: 260px;
-}
-
-#speedContainer.disabled {
-    opacity: 0.35;
-    pointer-events: none;
 }
 
 #speedContainer label {
@@ -196,8 +204,4 @@ body {
     border: 2px solid #fff;
     cursor: pointer;
     box-shadow: 0 0 8px #7c3aed88;
-}
-
-#speedSlider:disabled {
-    cursor: not-allowed;
 }
