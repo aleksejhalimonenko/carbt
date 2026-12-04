@@ -11,7 +11,7 @@ const batteryFill = document.getElementById("batteryFill");
 
 function setConnectedState(isConnected) {
     connected = isConnected;
-    connectBtn.textContent = isConnected ? "Disconnect" : "Connect";
+    connectBtn.textContent = isConnected ? "Одключить" : "Подкл";
     controls.classList.toggle("disabled", !isConnected);
     turboBtn.classList.toggle("disabled", !isConnected);
     batteryContainer.style.display = isConnected ? "flex" : "none";
@@ -82,7 +82,7 @@ async function sendCommand(forward, backward, left, right, turbo) {
 function toggleTurbo() {
     if (!connected) return;
     turbo = !turbo;
-    turboBtn.textContent = turbo ? "Turbo ON" : "Turbo OFF";
+    turboBtn.textContent = turbo ? "Турбо вкл" : "Турбо выкл";
     turboBtn.classList.toggle("turbo-on", turbo);
     navigator.vibrate(vibration.turbo);
 }
