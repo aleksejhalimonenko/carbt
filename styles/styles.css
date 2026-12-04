@@ -1,0 +1,131 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    background: #0f0f0f;
+    color: #fff;
+    font-family: sans-serif;
+    min-height: 100dvh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+}
+
+#connect {
+    padding: 12px 32px;
+    background: #7c3aed;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+}
+
+#controls {
+    display: grid;
+    grid-template-areas:
+        ". w ."
+        "a s d";
+    gap: 10px;
+}
+
+#controls button:nth-child(1) { grid-area: w; }
+#controls button:nth-child(2) { grid-area: a; }
+#controls button:nth-child(3) { grid-area: s; }
+#controls button:nth-child(4) { grid-area: d; }
+
+#controls button {
+    width: 80px;
+    height: 80px;
+    background: #1a1a1a;
+    color: white;
+    border: 1px solid #333;
+    border-radius: 12px;
+    font-size: 1.3rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#controls button.active {
+    background: #7c3aed;
+    border-color: #7c3aed;
+}
+
+#controls.disabled button,
+#turbo.disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+#turbo {
+    padding: 12px 40px;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+#turbo.turbo-on {
+    background: #dc2626;
+    border-color: #dc2626;
+    box-shadow: 0 0 12px #dc262688;
+}
+
+#batteryContainer {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+#batteryIcon {
+    position: relative;
+    width: 120px;
+    height: 44px;
+    border: 2px solid #555;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+#batteryFill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    width: 0%;
+    transition: width 0.4s ease, background 0.4s ease;
+    border-radius: 4px;
+}
+
+#batteryDisplay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    color: #fff;
+    text-shadow: 0 1px 3px #0008;
+}
+
+#batteryNub {
+    width: 5px;
+    height: 16px;
+    background: #555;
+    border-radius: 0 3px 3px 0;
+}

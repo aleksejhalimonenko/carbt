@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пулт</title>
+    <link rel="stylesheet" href="styles/styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+</head>
+<body>
+    <button id="connect">Подключение</button>
+
+    <div id="batteryContainer" style="display: none;">
+        <div id="batteryIcon">
+            <div id="batteryFill"></div>
+            <span id="batteryDisplay"></span>
+        </div>
+        <div id="batteryNub"></div>
+    </div>
+
+    <div id="controls" class="disabled">
+        <button data-key="forward">W</button>
+        <button data-key="left">A</button>
+        <button data-key="backward">S</button>
+        <button data-key="right">D</button>
+    </div>
+
+    <button id="turbo" class="disabled">Turbo Выкл</button>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
