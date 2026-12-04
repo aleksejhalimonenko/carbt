@@ -1,38 +1,245 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Пулт</title>
-    <link rel="stylesheet" href="styles/styles.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Пульт — CarBT Cockpit</title>
+
+  <!-- CryptoJS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+
+  <!-- Tailwind + плагины -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+  <!-- Tailwind config из макета -->
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#D2BBFF',
+            'on-primary': '#3F008E',
+            'primary-container': '#7C3AED',
+            'on-primary-container': '#EDE0FF',
+            'secondary': '#D2BBFF',
+            'on-secondary': '#3B1E6F',
+            'secondary-container': '#523787',
+            'on-secondary-container': '#C3A6FF',
+            'tertiary': '#FFB784',
+            'on-tertiary': '#4F2500',
+            'tertiary-container': '#A15100',
+            'on-tertiary-container': '#FFE0CD',
+            'error': '#FFB4AB',
+            'on-error': '#690005',
+            'error-container': '#93000A',
+            'on-error-container': '#FFDAD6',
+            'success': '#16A34A',
+            'on-success': '#272727',
+            'warning': '#CA8A04',
+            'on-warning': '#2F2F2F',
+            'lights-on': '#EAB308',
+            'on-lights-on': '#15121B',
+            'turbo-on': '#DC2626',
+            'on-turbo-on': '#FFFFFF',
+            'background': '#15121B',
+            'on-background': '#E8DFEE',
+            'surface': '#15121B',
+            'surface-container-lowest': '#100D16',
+            'surface-container-low': '#1D1A24',
+            'surface-container': '#221E28',
+            'surface-container-high': '#2C2833',
+            'surface-container-highest': '#37333E',
+            'on-surface': '#E8DFEE',
+            'on-surface-variant': '#CCC3D8',
+            'outline': '#958DA1',
+            'outline-variant': '#4A4455',
+          },
+          borderRadius: {
+            'sm': '8px',
+            'DEFAULT': '12px',
+            'md': '16px',
+            'lg': '20px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+            'page-margin': '20px',
+          },
+          fontFamily: {
+            'headline': ['"Mona Sans"', 'sans-serif'],
+            'title': ['"Mona Sans"', 'sans-serif'],
+            'body': ['"Commissioner"', 'sans-serif'],
+            'label': ['"Commissioner"', 'sans-serif'],
+            'mono': ['"Red Hat Mono"', 'monospace'],
+          },
+          fontSize: {
+            'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+            'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+            'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '700' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '600' }],
+            'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+            'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '600' }],
+          },
+          transitionDuration: {
+            'state-change': '80ms',
+            'surface-enter': '200ms',
+          },
+          transitionTimingFunction: {
+            'state-change': 'ease-out',
+            'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Шрифты -->
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&family=Commissioner:wght@500;600&family=Red+Hat+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    * {
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Ползунок скорости — стилизация под accent из макета */
+    #speedSlider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #2C2833;
+      border-radius: 4px;
+    }
+    #speedSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #7C3AED;
+      border: 2px solid #D2BBFF;
+      cursor: pointer;
+      box-shadow: 0 0 8px #7C3AED88;
+    }
+    #speedSlider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #7C3AED;
+      border: 2px solid #D2BBFF;
+      cursor: pointer;
+      box-shadow: 0 0 8px #7C3AED88;
+    }
+    /* Плавный поворот стика */
+    #joystickKnob {
+      transition: transform 60ms ease-out;
+      will-change: transform;
+    }
+  </style>
 </head>
-<body>
-    <button id="connect">Подключение</button>
+<body class="bg-surface text-on-surface antialiased min-h-dvh">
 
-    <div id="batteryContainer" style="display: none;">
-        <div id="batteryIcon">
-            <div id="batteryFill"></div>
-            <span id="batteryDisplay"></span>
+  <div class="min-h-dvh w-full max-w-md mx-auto bg-surface flex flex-col justify-between p-page-margin gap-gutter-md py-gutter-lg">
+
+    <!-- ═══ 1. Шапка: статус, батарея, кнопка подключения ═══ -->
+    <header class="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span id="statusDot" class="inline-block w-2.5 h-2.5 rounded-full bg-outline"></span>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-on-surface">Qcar BLE</span>
+            <span id="statusText" class="font-body text-label-sm text-on-surface-variant">Не подключено</span>
+          </div>
         </div>
-        <div id="batteryNub"></div>
-    </div>
 
-    <div id="controls" class="disabled">
-        <button data-key="forward">Газ</button>
-        <button data-key="left">Влево</button>
-        <button data-key="backward">Назад</button>
-        <button data-key="right">Вправо</button>
-    </div>
+        <!-- Батарея -->
+        <div id="batteryBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-high border border-outline-variant opacity-50">
+          <span id="batteryIcon" class="material-symbols-outlined text-outline text-base" style="font-variation-settings: 'FILL' 1;">battery_unknown</span>
+          <span id="batteryDisplay" class="font-mono text-mono-sm text-on-surface tabular-nums">--%</span>
+        </div>
+      </div>
 
-    <button id="turbo" class="disabled">Турбо Выкл</button>
-    <button id="lights" class="disabled">Свет Выкл</button>
+      <button id="connectBtn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-secondary-container active:scale-95">
+        <span id="connectIcon" class="material-symbols-outlined text-lg" aria-hidden="true">bluetooth</span>
+        <span id="connectLabel">Подключить</span>
+      </button>
+    </header>
 
-    <div id="speedContainer" class="disabled">
-        <label for="speedSlider">Скорость: <span id="speedValue">80</span>%</label>
-        <input type="range" id="speedSlider" min="0" max="100" value="80" step="5">
-    </div>
-    
-    <script type="module" src="js/main.js"></script>
+    <!-- ═══ 2. Режимы: Турбо / Свет + Скорость ═══ -->
+    <main id="controlDeck" class="flex flex-col gap-gutter-md transition-opacity duration-surface-enter ease-surface-enter opacity-35 pointer-events-none">
+      <div class="grid grid-cols-2 items-stretch gap-gutter-sm">
+
+        <!-- Турбо -->
+        <button id="turboBtn" type="button" class="h-full rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-high active:scale-95">
+          <div class="w-full flex items-center justify-between">
+            <span id="turboTitle" class="font-title text-title-md text-on-surface">Турбо</span>
+            <span id="turboIcon" class="material-symbols-outlined text-on-surface-variant text-xl">bolt</span>
+          </div>
+          <span id="turboState" class="font-label text-label-sm text-on-surface-variant">Выкл</span>
+        </button>
+
+        <!-- Свет -->
+        <button id="lightsBtn" type="button" class="h-full rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-high active:scale-95">
+          <div class="w-full flex items-center justify-between">
+            <span id="lightsTitle" class="font-title text-title-md text-on-surface">Свет</span>
+            <span id="lightsIcon" class="material-symbols-outlined text-on-surface-variant text-xl">light_mode</span>
+          </div>
+          <span id="lightsState" class="font-label text-label-sm text-on-surface-variant">Выкл</span>
+        </button>
+      </div>
+
+      <!-- Скорость -->
+      <article class="rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+        <label class="w-full flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-lg text-on-surface">Скорость</span>
+            <span id="speedValue" class="font-mono text-mono-lg text-primary tabular-nums">80%</span>
+          </div>
+          <input id="speedSlider" type="range" min="0" max="100" value="80" step="5" class="w-full h-2 cursor-pointer">
+        </label>
+
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <button type="button" data-preset="40" class="speed-preset py-1.5 rounded-full bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant tabular-nums transition-colors duration-state-change ease-state-change hover:bg-surface-container-highest active:scale-95">40%</button>
+          <button type="button" data-preset="75" class="speed-preset py-1.5 rounded-full bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant tabular-nums transition-colors duration-state-change ease-state-change hover:bg-surface-container-highest active:scale-95">75%</button>
+          <button type="button" data-preset="100" class="speed-preset py-1.5 rounded-full bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant tabular-nums transition-colors duration-state-change ease-state-change hover:bg-surface-container-highest active:scale-95">100%</button>
+        </div>
+      </article>
+    </main>
+
+    <!-- ═══ 3. Джойстик ═══ -->
+    <section aria-label="Управление движением" class="pb-gutter-sm flex flex-col items-center gap-gutter-sm">
+      <div class="inline-flex items-center gap-gutter-sm px-3 py-1 rounded-full bg-surface-container border border-outline-variant">
+        <span id="joystickLed" class="w-2 h-2 rounded-full bg-outline"></span>
+        <span id="joystickReadout" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Стоп · 0%</span>
+      </div>
+
+      <div id="joystickBase" class="relative w-56 h-56 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center touch-none select-none opacity-35 pointer-events-none">
+        <div class="absolute w-36 h-36 rounded-full border border-outline-variant opacity-50 pointer-events-none"></div>
+
+        <span class="material-symbols-outlined absolute top-2.5 text-base text-outline pointer-events-none">keyboard_arrow_up</span>
+        <span class="material-symbols-outlined absolute bottom-2.5 text-base text-outline pointer-events-none">keyboard_arrow_down</span>
+        <span class="material-symbols-outlined absolute left-2.5 text-base text-outline pointer-events-none">keyboard_arrow_left</span>
+        <span class="material-symbols-outlined absolute right-2.5 text-base text-outline pointer-events-none">keyboard_arrow_right</span>
+
+        <div id="joystickKnob" role="slider" aria-label="Джойстик" tabindex="0" class="relative z-10 w-20 h-20 rounded-full bg-primary-container border-2 border-primary text-on-primary-container flex items-center justify-center cursor-grab active:cursor-grabbing">
+          <span class="material-symbols-outlined text-2xl pointer-events-none">open_with</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
