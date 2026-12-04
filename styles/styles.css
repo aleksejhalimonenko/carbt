@@ -62,12 +62,14 @@ body {
 }
 
 #controls.disabled button,
-#turbo.disabled {
+#turbo.disabled,
+#lights.disabled {
     opacity: 0.35;
     cursor: not-allowed;
 }
 
-#turbo {
+#turbo,
+#lights {
     padding: 12px 40px;
     color: white;
     border: none;
