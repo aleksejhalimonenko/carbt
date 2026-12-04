@@ -129,3 +129,9 @@ body {
     background: #555;
     border-radius: 0 3px 3px 0;
 }
+
+#lights.on {
+    background: #eab308;          /* жёлтый */
+    border-color: #eab308;
+    box-shadow: 0 0 12px #eab30888;
+}
