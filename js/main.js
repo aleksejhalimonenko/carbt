@@ -40,7 +40,7 @@ const keys = { forward: false, backward: false, left: false, right: false };
 const BASE_SPEED     = 80;
 const TURBO_SPEED    = 100;
 const BACKWARD_SPEED = 55;
-const MIN_SPEED      = 20;     // ← порог трогания (0..19 = машина стоит)
+const MIN_SPEED      = 20;     // порог трогания (0..19 = машина стоит)
 
 let targetSpeed  = 0;          // 0 = стоп, 20+ = движение
 let currentSpeed = 0;
@@ -86,6 +86,9 @@ function setConnectedState(isConnected) {
         keys.forward = keys.backward = keys.left = keys.right = false;
         targetSpeed  = 0;
         currentSpeed = 0;
+
+        // сброс визуального «залипания»
+        document.querySelectorAll('.is-pressed').forEach(el => el.classList.remove('is-pressed'));
     }
 }
 
@@ -131,9 +134,9 @@ function bindHold(btn, onStart, onEnd) {
     btn.addEventListener('pointerdown', start);
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointercancel', end);
-    // pointerleave больше не нужен — палец «привязан» к кнопке
 }
 
+/* ═══ Кнопки направления ═══ */
 bindHold(forwardBtn, () => {
     keys.forward = true;
     targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
@@ -144,7 +147,7 @@ bindHold(forwardBtn, () => {
         targetSpeed = -BACKWARD_SPEED;
         actionBadge.textContent = 'ЗАДНИЙ ХОД';
     } else {
-        targetSpeed = 0;                         // ← стоп
+        targetSpeed = 0;
         actionBadge.textContent = 'ГОТОВА';
     }
 });
@@ -159,7 +162,7 @@ bindHold(backwardBtn, () => {
         targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
         actionBadge.textContent = 'ГАЗ';
     } else {
-        targetSpeed = 0;                         // ← стоп
+        targetSpeed = 0;
         actionBadge.textContent = 'ГОТОВА';
     }
 });
@@ -185,10 +188,13 @@ function stopCar() {
     if (!connected) return;
     keys.forward = keys.backward = keys.left = keys.right = false;
     targetSpeed = 0;
-    currentSpeed = 0;                            // мгновенно
+    currentSpeed = 0;
     actionBadge.textContent = 'СТОП';
     actionBadge.className = 'mt-2 px-3 py-0.5 rounded-full bg-arc-bg border border-arc-red font-mono text-[10px] text-arc-red';
     navigator.vibrate([60, 40, 60]);
+
+    // убрать визуальное «залипание» кнопок
+    document.querySelectorAll('.is-pressed').forEach(el => el.classList.remove('is-pressed'));
 }
 
 stopBtn.addEventListener('click', stopCar);
@@ -199,11 +205,11 @@ function toggleTurbo() {
     turbo = !turbo;
 
     if (turbo) {
-        turboBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-red border-2 border-white text-white flex items-center justify-center gap-1.5 btn-3d-red';
+        turboBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-red border-2 border-white text-white flex items-center justify-center gap-1.5 btn-3d-red touch-none';
         if (keys.forward) targetSpeed = TURBO_SPEED;
         navigator.vibrate([40, 30, 40]);
     } else {
-        turboBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-panel-hi border-2 border-arc-red text-arc-red flex items-center justify-center gap-1.5 btn-3d-red';
+        turboBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-panel-hi border-2 border-arc-red text-arc-red flex items-center justify-center gap-1.5 btn-3d-red touch-none';
         if (keys.forward) targetSpeed = BASE_SPEED;
         navigator.vibrate(20);
     }
@@ -214,10 +220,10 @@ function toggleLights() {
     lights = !lights;
 
     if (lights) {
-        lightsBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-amber border-2 border-white text-arc-bg flex items-center justify-center gap-1.5 btn-3d';
+        lightsBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-amber border-2 border-white text-arc-bg flex items-center justify-center gap-1.5 btn-3d touch-none';
         navigator.vibrate(40);
     } else {
-        lightsBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-panel-hi border-2 border-arc-amber/70 text-arc-amber flex items-center justify-center gap-1.5 btn-3d';
+        lightsBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-panel-hi border-2 border-arc-amber/70 text-arc-amber flex items-center justify-center gap-1.5 btn-3d touch-none';
         navigator.vibrate(20);
     }
 }
@@ -227,8 +233,8 @@ function toggleSoftStart() {
     softStart = !softStart;
     softStartState.textContent = softStart ? 'ВКЛ' : 'ВЫКЛ';
     softStartBtn.className = softStart
-        ? 'w-full py-3 px-4 rounded-2xl bg-arc-panel-hi border-2 border-arc-lime text-arc-lime flex items-center justify-between btn-3d'
-        : 'w-full py-3 px-4 rounded-2xl bg-arc-panel border-2 border-arc-border text-arc-muted flex items-center justify-between btn-3d';
+        ? 'w-full py-3 px-4 rounded-2xl bg-arc-panel-hi border-2 border-arc-lime text-arc-lime flex items-center justify-between btn-3d touch-none'
+        : 'w-full py-3 px-4 rounded-2xl bg-arc-panel border-2 border-arc-border text-arc-muted flex items-center justify-between btn-3d touch-none';
     navigator.vibrate(20);
 }
 
@@ -315,19 +321,23 @@ connectBtn.addEventListener("click", async () => {
     }
 });
 
-/* ═══ Клавиатура ═══ */
+/* ═══ Клавиатура (WASD + стрелки + русская раскладка) ═══ */
 const keyMap = {
     'ArrowUp': 'forward', 'ArrowDown': 'backward',
     'ArrowLeft': 'left',  'ArrowRight': 'right',
-    'w': 'forward', 'W': 'forward',
-    's': 'backward', 'S': 'backward',
-    'a': 'left', 'A': 'left',
-    'd': 'right', 'D': 'right',
+    'w': 'forward', 'W': 'forward', 'ц': 'forward', 'Ц': 'forward',
+    's': 'backward', 'S': 'backward', 'ы': 'backward', 'Ы': 'backward',
+    'a': 'left', 'A': 'left', 'ф': 'left', 'Ф': 'left',
+    'd': 'right', 'D': 'right', 'в': 'right', 'В': 'right',
 };
 
 document.addEventListener('keydown', e => {
     if (e.code === 'Space') { e.preventDefault(); stopCar(); return; }
-    if (e.key.toUpperCase() === 'T') { e.preventDefault(); toggleTurbo(); return; }
+    if (e.key.toUpperCase() === 'T' || e.key.toUpperCase() === 'Е') {
+        e.preventDefault();
+        toggleTurbo();
+        return;
+    }
 
     const key = keyMap[e.key];
     if (!key) return;
@@ -346,8 +356,6 @@ document.addEventListener('keydown', e => {
     } else if (key === 'right') {
         actionBadge.textContent = 'ВПРАВО';
     }
-    const btn = document.querySelector(`[data-key="${key}"]`);
-    if (btn) btn.classList.add('is-pressed');
 });
 
 document.addEventListener('keyup', e => {
@@ -362,7 +370,7 @@ document.addEventListener('keyup', e => {
             targetSpeed = -BACKWARD_SPEED;
             actionBadge.textContent = 'ЗАДНИЙ ХОД';
         } else {
-            targetSpeed = 0;                     // ← стоп
+            targetSpeed = 0;
             actionBadge.textContent = 'ГОТОВА';
         }
     } else if (key === 'backward') {
@@ -370,12 +378,18 @@ document.addEventListener('keyup', e => {
             targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
             actionBadge.textContent = 'ГАЗ';
         } else {
-            targetSpeed = 0;                     // ← стоп
+            targetSpeed = 0;
             actionBadge.textContent = 'ГОТОВА';
         }
     } else if ((key === 'left' || key === 'right') && !keys.forward && !keys.backward) {
         actionBadge.textContent = 'ГОТОВА';
     }
-    const btn = document.querySelector(`[data-key="${key}"]`);
-    if (btn) btn.classList.remove('is-pressed');
+});
+
+/* ═══ Сброс при потере фокуса окна (чтобы WASD не «залипал») ═══ */
+window.addEventListener('blur', () => {
+    keys.forward = keys.backward = keys.left = keys.right = false;
+    targetSpeed = 0;
+    actionBadge.textContent = 'ГОТОВА';
+    document.querySelectorAll('.is-pressed').forEach(el => el.classList.remove('is-pressed'));
 });
