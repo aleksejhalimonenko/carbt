@@ -101,21 +101,37 @@ function updateBattery(pct) {
     batteryText.className = `font-mono font-bold text-xs ${textColor} tabular-nums`;
 }
 
-/* ═══ Удержание кнопок ═══ */
+/* ═══ Удержание кнопок с поддержкой мультитача ═══ */
 function bindHold(btn, onStart, onEnd) {
+    let activePointerId = null;
+
     const start = (e) => {
-        if (e) e.preventDefault();
         if (!connected) return;
+        e.preventDefault();
+
+        // Захватываем указатель за этой кнопкой —
+        // это не даст браузеру послать pointercancel при втором касании
+        try {
+            btn.setPointerCapture(e.pointerId);
+        } catch (_) { /* некоторые браузеры могут отказать — не страшно */ }
+
+        activePointerId = e.pointerId;
         btn.classList.add('is-pressed');
         onStart();
     };
-    const end = () => {
+
+    const end = (e) => {
+        // Реагируем только на «свой» указатель
+        if (activePointerId !== null && e && e.pointerId !== activePointerId) return;
+        activePointerId = null;
         btn.classList.remove('is-pressed');
         onEnd();
     };
+
     btn.addEventListener('pointerdown', start);
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointercancel', end);
+    // pointerleave больше не нужен — палец «привязан» к кнопке
 }
 
 bindHold(forwardBtn, () => {
