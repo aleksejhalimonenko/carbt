@@ -14,6 +14,7 @@ const leftBtn       = document.getElementById("leftBtn");
 const rightBtn      = document.getElementById("rightBtn");
 const forwardBtn    = document.getElementById("forwardBtn");
 const backwardBtn   = document.getElementById("backwardBtn");
+const stopBtn       = document.getElementById("stopBtn");
 
 const softStartBtn  = document.getElementById("softStartBtn");
 const softStartState= document.getElementById("softStartState");
@@ -31,34 +32,30 @@ let sending = false;
 
 let turbo = false;
 let lights = false;
-let softStart = true;
+let softStart = false;
 
 const keys = { forward: false, backward: false, left: false, right: false };
 
-// виртуальный спидометр (0..100) — это targetSpeed
-let targetSpeed = 0;
+/* ═══ Скорости ═══ */
+const BASE_SPEED     = 80;
+const TURBO_SPEED    = 100;
+const BACKWARD_SPEED = 55;
+const MIN_SPEED      = 20;     // ← порог трогания (0..19 = машина стоит)
+
+let targetSpeed  = 0;          // 0 = стоп, 20+ = движение
 let currentSpeed = 0;
 
-const BASE_SPEED = 80;          // базовая скорость (совпадает с прежним слайдером 80%)
-const TURBO_SPEED = 100;
-const BACKWARD_SPEED = 55;
-
-/* ═══ Спидометр ═══ */
+/* ═══ Визуализация спидометра ═══ */
 const ARC_TOTAL = 405;
 
-function tickSpeed() {
-    const rate = softStart ? 0.08 : 0.45;   // плавный vs резкий
-    currentSpeed += (targetSpeed - currentSpeed) * rate;
-    if (Math.abs(targetSpeed - currentSpeed) < 0.3) currentSpeed = targetSpeed;
-
+function renderSpeed() {
     const kmh = Math.round(Math.abs(currentSpeed));
     speedReadout.textContent = kmh;
     speedArc.style.strokeDashoffset = ARC_TOTAL * (1 - Math.min(1, kmh / 100));
     speedArc.style.stroke = turbo ? '#FF2E4C' : '#00E5FF';
-
-    requestAnimationFrame(tickSpeed);
+    requestAnimationFrame(renderSpeed);
 }
-requestAnimationFrame(tickSpeed);
+requestAnimationFrame(renderSpeed);
 
 /* ═══ Подключение: UI ═══ */
 function setConnectedState(isConnected) {
@@ -86,9 +83,9 @@ function setConnectedState(isConnected) {
         batteryFill.style.width = '0%';
         batteryText.className = 'font-mono font-bold text-xs text-arc-muted tabular-nums';
 
-        // сброс управления
         keys.forward = keys.backward = keys.left = keys.right = false;
-        targetSpeed = 0;
+        targetSpeed  = 0;
+        currentSpeed = 0;
     }
 }
 
@@ -104,7 +101,7 @@ function updateBattery(pct) {
     batteryText.className = `font-mono font-bold text-xs ${textColor} tabular-nums`;
 }
 
-/* ═══ Кнопки: удержание ═══ */
+/* ═══ Удержание кнопок ═══ */
 function bindHold(btn, onStart, onEnd) {
     const start = (e) => {
         if (e) e.preventDefault();
@@ -118,18 +115,22 @@ function bindHold(btn, onStart, onEnd) {
     };
     btn.addEventListener('pointerdown', start);
     btn.addEventListener('pointerup', end);
-    btn.addEventListener('pointerleave', end);
     btn.addEventListener('pointercancel', end);
 }
 
 bindHold(forwardBtn, () => {
     keys.forward = true;
     targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
-    actionBadge.textContent = softStart ? 'ПЛАВНЫЙ ГАЗ' : 'РЕЗКИЙ ГАЗ';
+    actionBadge.textContent = softStart ? 'ПЛАВНЫЙ ГАЗ' : 'ГАЗ';
 }, () => {
     keys.forward = false;
-    targetSpeed = keys.backward ? -BACKWARD_SPEED : 0;
-    actionBadge.textContent = keys.backward ? 'ЗАДНИЙ ХОД' : 'ГОТОВА';
+    if (keys.backward) {
+        targetSpeed = -BACKWARD_SPEED;
+        actionBadge.textContent = 'ЗАДНИЙ ХОД';
+    } else {
+        targetSpeed = 0;                         // ← стоп
+        actionBadge.textContent = 'ГОТОВА';
+    }
 });
 
 bindHold(backwardBtn, () => {
@@ -138,8 +139,13 @@ bindHold(backwardBtn, () => {
     actionBadge.textContent = 'ЗАДНИЙ ХОД';
 }, () => {
     keys.backward = false;
-    targetSpeed = keys.forward ? (turbo ? TURBO_SPEED : BASE_SPEED) : 0;
-    actionBadge.textContent = keys.forward ? 'ГАЗ' : 'ГОТОВА';
+    if (keys.forward) {
+        targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
+        actionBadge.textContent = 'ГАЗ';
+    } else {
+        targetSpeed = 0;                         // ← стоп
+        actionBadge.textContent = 'ГОТОВА';
+    }
 });
 
 bindHold(leftBtn, () => {
@@ -157,6 +163,19 @@ bindHold(rightBtn, () => {
     keys.right = false;
     if (!keys.forward && !keys.backward) actionBadge.textContent = 'ГОТОВА';
 });
+
+/* ═══ Кнопка Стоп ═══ */
+function stopCar() {
+    if (!connected) return;
+    keys.forward = keys.backward = keys.left = keys.right = false;
+    targetSpeed = 0;
+    currentSpeed = 0;                            // мгновенно
+    actionBadge.textContent = 'СТОП';
+    actionBadge.className = 'mt-2 px-3 py-0.5 rounded-full bg-arc-bg border border-arc-red font-mono text-[10px] text-arc-red';
+    navigator.vibrate([60, 40, 60]);
+}
+
+stopBtn.addEventListener('click', stopCar);
 
 /* ═══ Тумблеры ═══ */
 function toggleTurbo() {
@@ -208,6 +227,31 @@ async function sendCommand(forward, backward, left, right, speed, lights) {
     );
 }
 
+/* ═══ Главный тикер ═══ */
+function startSendLoop() {
+    return setInterval(async () => {
+        const rate = softStart ? 0.15 : 1.0;
+        currentSpeed += (targetSpeed - currentSpeed) * rate;
+        if (Math.abs(targetSpeed - currentSpeed) < 0.5) currentSpeed = targetSpeed;
+
+        if (!ctrlChar || sending) return;
+        sending = true;
+        try {
+            const speedToSend = Math.abs(Math.round(currentSpeed));
+            await sendCommand(
+                keys.forward, keys.backward, keys.left, keys.right,
+                speedToSend, lights
+            );
+        } catch (e) {
+            console.error(e);
+        } finally {
+            sending = false;
+        }
+    }, 100);
+}
+
+let sendInterval = null;
+
 /* ═══ Подключение BLE ═══ */
 connectBtn.addEventListener("click", async () => {
     if (!connected) {
@@ -230,23 +274,8 @@ connectBtn.addEventListener("click", async () => {
             setConnectedState(true);
             navigator.vibrate([50, 30, 80]);
 
-            setInterval(async () => {
-                if (!ctrlChar || sending) return;
-                sending = true;
-                try {
-                    // используем currentSpeed (виртуальный спидометр), а не targetSpeed
-                    // — так плавный старт реально плавный
-                    const effectiveSpeed = Math.abs(Math.round(currentSpeed));
-                    await sendCommand(
-                        keys.forward, keys.backward, keys.left, keys.right,
-                        effectiveSpeed, lights
-                    );
-                } catch (e) {
-                    console.error(e);
-                } finally {
-                    sending = false;
-                }
-            }, 100);
+            if (sendInterval) clearInterval(sendInterval);
+            sendInterval = startSendLoop();
         }
         catch (e) {
             setConnectedState(false);
@@ -256,6 +285,10 @@ connectBtn.addEventListener("click", async () => {
         }
     } else {
         try {
+            if (sendInterval) {
+                clearInterval(sendInterval);
+                sendInterval = null;
+            }
             disconnectQcar(server);
             setConnectedState(false);
             navigator.vibrate(60);
@@ -266,42 +299,67 @@ connectBtn.addEventListener("click", async () => {
     }
 });
 
-/* ═══ Клавиатура (бонус для десктопа) ═══ */
+/* ═══ Клавиатура ═══ */
 const keyMap = {
     'ArrowUp': 'forward', 'ArrowDown': 'backward',
     'ArrowLeft': 'left',  'ArrowRight': 'right',
-    'w': 'forward', 's': 'backward', 'a': 'left', 'd': 'right'
+    'w': 'forward', 'W': 'forward',
+    's': 'backward', 'S': 'backward',
+    'a': 'left', 'A': 'left',
+    'd': 'right', 'D': 'right',
 };
 
 document.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); stopCar(); return; }
+    if (e.key.toUpperCase() === 'T') { e.preventDefault(); toggleTurbo(); return; }
+
     const key = keyMap[e.key];
-    if (!key && e.key.toUpperCase() !== 'T') return;
+    if (!key) return;
     e.preventDefault();
-    if (!connected) return;
-    if (key && !keys[key]) {
-        keys[key] = true;
-        if (key === 'forward') {
-            targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
-            actionBadge.textContent = 'ГАЗ';
-        } else if (key === 'backward') {
-            targetSpeed = -BACKWARD_SPEED;
-            actionBadge.textContent = 'ЗАДНИЙ ХОД';
-        }
+    if (!connected || keys[key]) return;
+
+    keys[key] = true;
+    if (key === 'forward') {
+        targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
+        actionBadge.textContent = softStart ? 'ПЛАВНЫЙ ГАЗ' : 'ГАЗ';
+    } else if (key === 'backward') {
+        targetSpeed = -BACKWARD_SPEED;
+        actionBadge.textContent = 'ЗАДНИЙ ХОД';
+    } else if (key === 'left') {
+        actionBadge.textContent = 'ВЛЕВО';
+    } else if (key === 'right') {
+        actionBadge.textContent = 'ВПРАВО';
     }
+    const btn = document.querySelector(`[data-key="${key}"]`);
+    if (btn) btn.classList.add('is-pressed');
 });
 
 document.addEventListener('keyup', e => {
     const key = keyMap[e.key];
-    if (!key) {
-        if (e.key.toUpperCase() === 'T') toggleTurbo();
-        return;
-    }
+    if (!key) return;
     e.preventDefault();
-    if (keys[key]) {
-        keys[key] = false;
-        if (!keys.forward && !keys.backward) {
-            targetSpeed = 0;
+    if (!keys[key]) return;
+
+    keys[key] = false;
+    if (key === 'forward') {
+        if (keys.backward) {
+            targetSpeed = -BACKWARD_SPEED;
+            actionBadge.textContent = 'ЗАДНИЙ ХОД';
+        } else {
+            targetSpeed = 0;                     // ← стоп
             actionBadge.textContent = 'ГОТОВА';
         }
+    } else if (key === 'backward') {
+        if (keys.forward) {
+            targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
+            actionBadge.textContent = 'ГАЗ';
+        } else {
+            targetSpeed = 0;                     // ← стоп
+            actionBadge.textContent = 'ГОТОВА';
+        }
+    } else if ((key === 'left' || key === 'right') && !keys.forward && !keys.backward) {
+        actionBadge.textContent = 'ГОТОВА';
     }
+    const btn = document.querySelector(`[data-key="${key}"]`);
+    if (btn) btn.classList.remove('is-pressed');
 });
