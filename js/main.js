@@ -2,232 +2,213 @@ import { connectQcar, disconnectQcar } from './bluetooth.js';
 import { buildCommand } from './command.js';
 import { toHex, fromHex, encryptHex } from './crypto.js';
 
-/* ═══════════ DOM ═══════════ */
+/* ═══ DOM ═══ */
 const connectBtn    = document.getElementById("connectBtn");
-const connectLabel  = document.getElementById("connectLabel");
 const connectIcon   = document.getElementById("connectIcon");
-const statusDot     = document.getElementById("statusDot");
-const statusText    = document.getElementById("statusText");
-const batteryBadge  = document.getElementById("batteryBadge");
-const batteryDisplay= document.getElementById("batteryDisplay");
-const batteryIcon   = document.getElementById("batteryIcon");
+const statusBadge   = document.getElementById("statusBadge");
+const batteryFill   = document.getElementById("batteryFill");
+const batteryText   = document.getElementById("batteryText");
 
-const controlDeck   = document.getElementById("controlDeck");
-const turboBtn      = document.getElementById("turboBtn");
-const turboTitle    = document.getElementById("turboTitle");
-const turboState    = document.getElementById("turboState");
-const turboIcon     = document.getElementById("turboIcon");
+const controlStage  = document.getElementById("controlStage");
+const leftBtn       = document.getElementById("leftBtn");
+const rightBtn      = document.getElementById("rightBtn");
+const forwardBtn    = document.getElementById("forwardBtn");
+const backwardBtn   = document.getElementById("backwardBtn");
+
+const softStartBtn  = document.getElementById("softStartBtn");
+const softStartState= document.getElementById("softStartState");
 const lightsBtn     = document.getElementById("lightsBtn");
-const lightsTitle   = document.getElementById("lightsTitle");
-const lightsState   = document.getElementById("lightsState");
-const lightsIcon    = document.getElementById("lightsIcon");
+const turboBtn      = document.getElementById("turboBtn");
 
-const speedSlider   = document.getElementById("speedSlider");
-const speedValue    = document.getElementById("speedValue");
-const presets       = document.querySelectorAll(".speed-preset");
+const speedArc      = document.getElementById("speedArc");
+const speedReadout  = document.getElementById("speedReadout");
+const actionBadge   = document.getElementById("actionBadge");
 
-const joystickBase  = document.getElementById("joystickBase");
-const joystickKnob  = document.getElementById("joystickKnob");
-const joystickReadout = document.getElementById("joystickReadout");
-const joystickLed   = document.getElementById("joystickLed");
-
-/* ═══════════ Состояние ═══════════ */
+/* ═══ Состояние ═══ */
 let server, service, ctrlChar, battChar;
 let connected = false;
 let sending = false;
+
 let turbo = false;
 let lights = false;
-let speed = 80;
-let dragging = false;
+let softStart = true;
 
 const keys = { forward: false, backward: false, left: false, right: false };
 
-/* ═══════════ Подключение: UI ═══════════ */
+// виртуальный спидометр (0..100) — это targetSpeed
+let targetSpeed = 0;
+let currentSpeed = 0;
+
+const BASE_SPEED = 80;          // базовая скорость (совпадает с прежним слайдером 80%)
+const TURBO_SPEED = 100;
+const BACKWARD_SPEED = 55;
+
+/* ═══ Спидометр ═══ */
+const ARC_TOTAL = 405;
+
+function tickSpeed() {
+    const rate = softStart ? 0.08 : 0.45;   // плавный vs резкий
+    currentSpeed += (targetSpeed - currentSpeed) * rate;
+    if (Math.abs(targetSpeed - currentSpeed) < 0.3) currentSpeed = targetSpeed;
+
+    const kmh = Math.round(Math.abs(currentSpeed));
+    speedReadout.textContent = kmh;
+    speedArc.style.strokeDashoffset = ARC_TOTAL * (1 - Math.min(1, kmh / 100));
+    speedArc.style.stroke = turbo ? '#FF2E4C' : '#00E5FF';
+
+    requestAnimationFrame(tickSpeed);
+}
+requestAnimationFrame(tickSpeed);
+
+/* ═══ Подключение: UI ═══ */
 function setConnectedState(isConnected) {
     connected = isConnected;
 
     if (isConnected) {
-        statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-success';
-        statusText.textContent = 'Подключено';
-        batteryBadge.classList.remove('opacity-50');
         connectIcon.textContent = 'bluetooth_connected';
-        connectLabel.textContent = 'Отключить';
-        connectBtn.className = 'w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded-DEFAULT bg-surface-container-high text-on-surface border border-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-surface-container-highest active:scale-95';
-        controlDeck.classList.remove('opacity-35', 'pointer-events-none');
-        joystickBase.classList.remove('opacity-35', 'pointer-events-none');
+        connectBtn.classList.add('text-arc-lime', 'border-arc-lime/60');
+        connectBtn.classList.remove('text-arc-cyan', 'border-arc-cyan/60');
+        statusBadge.textContent = 'ONLINE';
+        statusBadge.className = 'px-4 py-1.5 rounded-xl bg-arc-red text-white font-hud font-extrabold text-sm tracking-widest shadow-lg border border-white/25';
+        controlStage.classList.remove('opacity-35', 'pointer-events-none');
+        actionBadge.textContent = 'ГОТОВА';
+        actionBadge.className = 'mt-2 px-3 py-0.5 rounded-full bg-arc-bg border border-arc-border font-mono text-[10px] text-arc-cyan';
     } else {
-        statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-outline';
-        statusText.textContent = 'Не подключено';
-        batteryDisplay.textContent = '--%';
-        batteryIcon.textContent = 'battery_unknown';
-        batteryIcon.className = 'material-symbols-outlined text-outline text-base';
-        batteryBadge.classList.add('opacity-50');
         connectIcon.textContent = 'bluetooth';
-        connectLabel.textContent = 'Подключить';
-        connectBtn.className = 'w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded-DEFAULT bg-primary-container text-on-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-secondary-container active:scale-95';
-        controlDeck.classList.add('opacity-35', 'pointer-events-none');
-        joystickBase.classList.add('opacity-35', 'pointer-events-none');
-        resetJoystick();
+        connectBtn.classList.remove('text-arc-lime', 'border-arc-lime/60');
+        connectBtn.classList.add('text-arc-cyan', 'border-arc-cyan/60');
+        statusBadge.textContent = 'OFFLINE';
+        statusBadge.className = 'px-4 py-1.5 rounded-xl bg-arc-panel border border-arc-border text-arc-muted font-hud font-extrabold text-sm tracking-widest shadow-lg';
+        controlStage.classList.add('opacity-35', 'pointer-events-none');
+        actionBadge.textContent = 'ОТКЛЮЧЕНО';
+        actionBadge.className = 'mt-2 px-3 py-0.5 rounded-full bg-arc-bg border border-arc-border font-mono text-[10px] text-arc-muted';
+        batteryText.textContent = '--%';
+        batteryFill.style.width = '0%';
+        batteryText.className = 'font-mono font-bold text-xs text-arc-muted tabular-nums';
+
+        // сброс управления
+        keys.forward = keys.backward = keys.left = keys.right = false;
+        targetSpeed = 0;
     }
 }
 
-/* ═══════════ Батарея ═══════════ */
+/* ═══ Батарея ═══ */
 function updateBattery(pct) {
-    batteryDisplay.textContent = pct + '%';
-    let icon = 'battery_full';
-    let color = 'text-success';
-    if (pct <= 25)      { icon = 'battery_1_bar'; color = 'text-error'; }
-    else if (pct <= 50) { icon = 'battery_3_bar'; color = 'text-warning'; }
-    else if (pct <= 75) { icon = 'battery_5_bar'; color = 'text-success'; }
-    batteryIcon.textContent = icon;
-    batteryIcon.className = `material-symbols-outlined ${color} text-base`;
+    batteryText.textContent = pct + '%';
+    batteryFill.style.width = pct + '%';
+    let color = 'bg-arc-lime';
+    let textColor = 'text-arc-lime';
+    if (pct <= 25)      { color = 'bg-arc-red';   textColor = 'text-arc-red'; }
+    else if (pct <= 50) { color = 'bg-arc-amber'; textColor = 'text-arc-amber'; }
+    batteryFill.className = `h-full rounded-sm ${color} transition-all duration-300`;
+    batteryText.className = `font-mono font-bold text-xs ${textColor} tabular-nums`;
 }
 
-/* ═══════════ Турбо ═══════════ */
+/* ═══ Кнопки: удержание ═══ */
+function bindHold(btn, onStart, onEnd) {
+    const start = (e) => {
+        if (e) e.preventDefault();
+        if (!connected) return;
+        btn.classList.add('is-pressed');
+        onStart();
+    };
+    const end = () => {
+        btn.classList.remove('is-pressed');
+        onEnd();
+    };
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointerleave', end);
+    btn.addEventListener('pointercancel', end);
+}
+
+bindHold(forwardBtn, () => {
+    keys.forward = true;
+    targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
+    actionBadge.textContent = softStart ? 'ПЛАВНЫЙ ГАЗ' : 'РЕЗКИЙ ГАЗ';
+}, () => {
+    keys.forward = false;
+    targetSpeed = keys.backward ? -BACKWARD_SPEED : 0;
+    actionBadge.textContent = keys.backward ? 'ЗАДНИЙ ХОД' : 'ГОТОВА';
+});
+
+bindHold(backwardBtn, () => {
+    keys.backward = true;
+    targetSpeed = -BACKWARD_SPEED;
+    actionBadge.textContent = 'ЗАДНИЙ ХОД';
+}, () => {
+    keys.backward = false;
+    targetSpeed = keys.forward ? (turbo ? TURBO_SPEED : BASE_SPEED) : 0;
+    actionBadge.textContent = keys.forward ? 'ГАЗ' : 'ГОТОВА';
+});
+
+bindHold(leftBtn, () => {
+    keys.left = true;
+    actionBadge.textContent = 'ВЛЕВО';
+}, () => {
+    keys.left = false;
+    if (!keys.forward && !keys.backward) actionBadge.textContent = 'ГОТОВА';
+});
+
+bindHold(rightBtn, () => {
+    keys.right = true;
+    actionBadge.textContent = 'ВПРАВО';
+}, () => {
+    keys.right = false;
+    if (!keys.forward && !keys.backward) actionBadge.textContent = 'ГОТОВА';
+});
+
+/* ═══ Тумблеры ═══ */
 function toggleTurbo() {
     if (!connected) return;
     turbo = !turbo;
 
     if (turbo) {
-        turboBtn.className = 'h-full rounded-md bg-turbo-on border border-turbo-on p-gutter-md flex flex-col justify-between gap-gutter-sm text-left transition-colors duration-state-change ease-state-change active:scale-95';
-        turboTitle.className = 'font-title text-title-md text-on-turbo-on';
-        turboState.className = 'font-label text-label-sm text-on-turbo-on';
-        turboIcon.className = 'material-symbols-outlined text-on-turbo-on text-xl';
-        turboState.textContent = 'Вкл · 100%';
+        turboBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-red border-2 border-white text-white flex items-center justify-center gap-1.5 btn-3d-red';
+        if (keys.forward) targetSpeed = TURBO_SPEED;
         navigator.vibrate([40, 30, 40]);
     } else {
-        turboBtn.className = 'h-full rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-high active:scale-95';
-        turboTitle.className = 'font-title text-title-md text-on-surface';
-        turboState.className = 'font-label text-label-sm text-on-surface-variant';
-        turboIcon.className = 'material-symbols-outlined text-on-surface-variant text-xl';
-        turboState.textContent = 'Выкл';
+        turboBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-panel-hi border-2 border-arc-red text-arc-red flex items-center justify-center gap-1.5 btn-3d-red';
+        if (keys.forward) targetSpeed = BASE_SPEED;
         navigator.vibrate(20);
     }
 }
 
-/* ═══════════ Свет ═══════════ */
 function toggleLights() {
     if (!connected) return;
     lights = !lights;
 
     if (lights) {
-        lightsBtn.className = 'h-full rounded-md bg-lights-on border border-lights-on p-gutter-md flex flex-col justify-between gap-gutter-sm text-left transition-colors duration-state-change ease-state-change active:scale-95';
-        lightsTitle.className = 'font-title text-title-md text-on-lights-on';
-        lightsState.className = 'font-label text-label-sm text-on-lights-on';
-        lightsIcon.className = 'material-symbols-outlined text-on-lights-on text-xl';
-        lightsState.textContent = 'Вкл';
+        lightsBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-amber border-2 border-white text-arc-bg flex items-center justify-center gap-1.5 btn-3d';
         navigator.vibrate(40);
     } else {
-        lightsBtn.className = 'h-full rounded-md bg-surface-container border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-high active:scale-95';
-        lightsTitle.className = 'font-title text-title-md text-on-surface';
-        lightsState.className = 'font-label text-label-sm text-on-surface-variant';
-        lightsIcon.className = 'material-symbols-outlined text-on-surface-variant text-xl';
-        lightsState.textContent = 'Выкл';
+        lightsBtn.className = 'flex-1 h-14 rounded-2xl bg-arc-panel-hi border-2 border-arc-amber/70 text-arc-amber flex items-center justify-center gap-1.5 btn-3d';
         navigator.vibrate(20);
     }
 }
 
-/* ═══════════ Скорость ═══════════ */
-function updateSpeed(val) {
-    speed = parseInt(val, 10);
-    speedSlider.value = speed;
-    speedValue.textContent = speed + '%';
+function toggleSoftStart() {
+    if (!connected) return;
+    softStart = !softStart;
+    softStartState.textContent = softStart ? 'ВКЛ' : 'ВЫКЛ';
+    softStartBtn.className = softStart
+        ? 'w-full py-3 px-4 rounded-2xl bg-arc-panel-hi border-2 border-arc-lime text-arc-lime flex items-center justify-between btn-3d'
+        : 'w-full py-3 px-4 rounded-2xl bg-arc-panel border-2 border-arc-border text-arc-muted flex items-center justify-between btn-3d';
+    navigator.vibrate(20);
 }
 
-speedSlider.addEventListener('input', () => updateSpeed(speedSlider.value));
+softStartBtn.addEventListener('click', toggleSoftStart);
+lightsBtn.addEventListener('click', toggleLights);
+turboBtn.addEventListener('click', toggleTurbo);
 
-presets.forEach(btn => {
-    btn.addEventListener('click', () => {
-        if (!connected) return;
-        updateSpeed(btn.dataset.preset);
-        navigator.vibrate(20);
-    });
-});
-
-/* ═══════════ Отправка команды ═══════════ */
+/* ═══ Отправка ═══ */
 async function sendCommand(forward, backward, left, right, speed, lights) {
     await ctrlChar.writeValue(
         fromHex(encryptHex(toHex(buildCommand(forward, backward, left, right, speed, lights))))
     );
 }
 
-/* ═══════════ Джойстик ═══════════ */
-function resetJoystick() {
-    dragging = false;
-    joystickKnob.style.transform = 'translate(0px, 0px)';
-    joystickReadout.textContent = 'Стоп · 0%';
-    joystickLed.className = 'w-2 h-2 rounded-full bg-outline';
-    keys.forward = keys.backward = keys.left = keys.right = false;
-}
-
-function applyJoystick(clientX, clientY) {
-    const rect = joystickBase.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    const maxRadius = rect.width / 2 - joystickKnob.offsetWidth / 2;
-
-    let dx = clientX - centerX;
-    let dy = clientY - centerY;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist > maxRadius) {
-        dx = (dx / dist) * maxRadius;
-        dy = (dy / dist) * maxRadius;
-    }
-
-    joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-
-    const pct = Math.min(100, Math.round((Math.hypot(dx, dy) / maxRadius) * 100));
-
-    // мёртвая зона 12%
-    if (pct < 12) {
-        keys.forward = keys.backward = keys.left = keys.right = false;
-        joystickReadout.textContent = 'Стоп · 0%';
-        joystickLed.className = 'w-2 h-2 rounded-full bg-outline';
-        return;
-    }
-
-    // нормализованные направления
-    keys.forward  = dy < -12;
-    keys.backward = dy >  12;
-    keys.left     = dx < -12;
-    keys.right    = dx >  12;
-
-    // скорость из отклонения (если не турбо — турбо перебьёт в sendCommand)
-    if (!turbo) updateSpeed(pct);
-
-    const dirs = [];
-    if (keys.forward)  dirs.push('Газ');
-    if (keys.backward) dirs.push('Назад');
-    if (keys.left)     dirs.push('Влево');
-    if (keys.right)    dirs.push('Вправо');
-
-    joystickReadout.textContent = `${dirs.join(' + ') || 'Стоп'} · ${pct}%`;
-    joystickLed.className = 'w-2 h-2 rounded-full bg-primary';
-}
-
-joystickBase.addEventListener('pointerdown', e => {
-    if (!connected) return;
-    dragging = true;
-    joystickBase.setPointerCapture(e.pointerId);
-    applyJoystick(e.clientX, e.clientY);
-});
-
-joystickBase.addEventListener('pointermove', e => {
-    if (!dragging || !connected) return;
-    applyJoystick(e.clientX, e.clientY);
-});
-
-joystickBase.addEventListener('pointerup', () => {
-    resetJoystick();
-    if (!turbo) updateSpeed(80);   // возврат к дефолтной скорости
-});
-joystickBase.addEventListener('pointercancel', () => {
-    resetJoystick();
-    if (!turbo) updateSpeed(80);
-});
-
-/* ═══════════ Подключение BLE ═══════════ */
+/* ═══ Подключение BLE ═══ */
 connectBtn.addEventListener("click", async () => {
     if (!connected) {
         try {
@@ -253,7 +234,9 @@ connectBtn.addEventListener("click", async () => {
                 if (!ctrlChar || sending) return;
                 sending = true;
                 try {
-                    const effectiveSpeed = turbo ? 100 : speed;
+                    // используем currentSpeed (виртуальный спидометр), а не targetSpeed
+                    // — так плавный старт реально плавный
+                    const effectiveSpeed = Math.abs(Math.round(currentSpeed));
                     await sendCommand(
                         keys.forward, keys.backward, keys.left, keys.right,
                         effectiveSpeed, lights
@@ -283,10 +266,7 @@ connectBtn.addEventListener("click", async () => {
     }
 });
 
-turboBtn.addEventListener("click", toggleTurbo);
-lightsBtn.addEventListener("click", toggleLights);
-
-/* ═══════════ Клавиатура (бонус для десктопа) ═══════════ */
+/* ═══ Клавиатура (бонус для десктопа) ═══ */
 const keyMap = {
     'ArrowUp': 'forward', 'ArrowDown': 'backward',
     'ArrowLeft': 'left',  'ArrowRight': 'right',
@@ -298,20 +278,15 @@ document.addEventListener('keydown', e => {
     if (!key && e.key.toUpperCase() !== 'T') return;
     e.preventDefault();
     if (!connected) return;
-    if (key) {
+    if (key && !keys[key]) {
         keys[key] = true;
-        // визуальный отклик на джойстике
-        const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-        const dy = (keys.backward ? 1 : 0) - (keys.forward ? 1 : 0);
-        const r = joystickBase.offsetWidth / 2 - joystickKnob.offsetWidth / 2;
-        joystickKnob.style.transform = `translate(${dx * r * 0.7}px, ${dy * r * 0.7}px)`;
-        joystickLed.className = 'w-2 h-2 rounded-full bg-primary';
-        const dirs = [];
-        if (keys.forward)  dirs.push('Газ');
-        if (keys.backward) dirs.push('Назад');
-        if (keys.left)     dirs.push('Влево');
-        if (keys.right)    dirs.push('Вправо');
-        joystickReadout.textContent = `${dirs.join(' + ')} · ${turbo ? 100 : speed}%`;
+        if (key === 'forward') {
+            targetSpeed = turbo ? TURBO_SPEED : BASE_SPEED;
+            actionBadge.textContent = 'ГАЗ';
+        } else if (key === 'backward') {
+            targetSpeed = -BACKWARD_SPEED;
+            actionBadge.textContent = 'ЗАДНИЙ ХОД';
+        }
     }
 });
 
@@ -322,8 +297,11 @@ document.addEventListener('keyup', e => {
         return;
     }
     e.preventDefault();
-    keys[key] = false;
-    if (!keys.forward && !keys.backward && !keys.left && !keys.right) {
-        resetJoystick();
+    if (keys[key]) {
+        keys[key] = false;
+        if (!keys.forward && !keys.backward) {
+            targetSpeed = 0;
+            actionBadge.textContent = 'ГОТОВА';
+        }
     }
 });
